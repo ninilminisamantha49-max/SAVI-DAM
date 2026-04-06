@@ -1,246 +1,67 @@
-<!DOCTYPE html><html lang="en">
+<!DOCTYPE html><html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SAVI DAM</title>
 <style>
-body {
-  margin:0;
-  font-family: Arial;
-  background:#111;
-  color:#fff;
-  text-align:center;
-}h1 { background: linear-gradient(90deg, red, yellow, cyan); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-
-#menu { margin-top:50px; } button { padding:10px 20px; margin:10px; font-size:16px; }
-
-#board { display:grid; grid-template-columns: repeat(8,50px); justify-content:center; margin-top:20px; }
-
-.cell { width:50px; height:50px; } .black { background:#444; } .white { background:#eee; }
-
-.piece { width:40px; height:40px; border-radius:50%; margin:5px auto; } .red { background:red; } .blue { background:blue; } .king { border:3px solid gold; } </style>
-
+body{margin:0;background:#111;color:white;text-align:center;font-family:Arial}
+h1{background:linear-gradient(90deg,red,yellow,cyan);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#menu{margin-top:50px}
+button{padding:10px 20px;margin:10px;font-size:16px}
+#board{display:grid;grid-template-columns:repeat(8,60px);justify-content:center;margin-top:20px}
+.cell{width:60px;height:60px;display:flex;align-items:center;justify-content:center}
+.black{background:linear-gradient(145deg,#333,#000)}
+.white{background:linear-gradient(145deg,#eee,#bbb)}
+.highlight{outline:3px solid lime}
+.piece{width:40px;height:40px;border-radius:50%;box-shadow:inset -3px -3px 5px rgba(0,0,0,0.5),inset 3px 3px 5px rgba(255,255,255,0.3)}
+.player{background:white}
+.ai{background:black}
+.king{border:3px solid gold}
+</style>
 </head>
-<body><h1>SAVI DAM</h1>
-<p style="color:orange;">Made by Savindu</p><div id="menu">
-  <h2>Select Who Starts</h2>
-  <button onclick="startGame(true)">Player First</button>
-  <button onclick="startGame(false)">AI First</button>
-</div><div id="board" style="display:none;"></div><script>
-const boardEl = document.getElementById("board");
-let board = [];
-let selected = null;
-let playerTurn = true;
+<body>
+<h1>SAVI DAM</h1>
+<p>Made by Savindu</p>
+<div id="menu">
+<h2>Who starts?</h2>
+<button onclick="start(true)">Player First</button>
+<button onclick="start(false)">AI First</button>
+</div>
+<div id="board" style="display:none"></div>
+<script>
+const boardEl=document.getElementById("board");
+let board=[],selected=null,playerTurn=true,validMoves=[];function start(p){document.getElementById("menu").style.display="none";boardEl.style.display="grid";playerTurn=p;init();draw();if(!p)setTimeout(aiMove,300)}
 
-function startGame(playerStarts) {
-  document.getElementById("menu").style.display="none";
-  boardEl.style.display="grid";
+function init(){board=[];for(let r=0;r<8;r++){let row=[];for(let c=0;c<8;c++){if((r+c)%2===1){if(r<3)row.push({p:"ai",k:false});else if(r>4)row.push({p:"player",k:false});else row.push(null)}else row.push(null)}board.push(row)}}
 
-  playerTurn = playerStarts;
-  initBoard();
-  draw();
+function draw(){boardEl.innerHTML="";for(let r=0;r<8;r++){for(let c=0;c<8;c++){let cell=document.createElement("div");cell.className="cell "+((r+c)%2?"black":"white");
 
-  if(!playerStarts) setTimeout(aiMove, 400);
-}
+// highlight moves if(validMoves.find(m=>m.t[0]==r&&m.t[1]==c))cell.classList.add("highlight");
 
-function initBoard(){
-  board = [];
-  for(let r=0;r<8;r++){
-    let row=[];
-    for(let c=0;c<8;c++){
-      if((r+c)%2===1){
-        if(r<3) row.push({p:"ai",k:false});
-        else if(r>4) row.push({p:"player",k:false});
-        else row.push(null);
-      } else row.push(null);
-    }
-    board.push(row);
-  }
-}
+cell.onclick=()=>click(r,c); let p=board[r][c];if(p){let d=document.createElement("div");d.className="piece "+p.p;if(p.k)d.classList.add("king");cell.appendChild(d)} boardEl.appendChild(cell)}}}
 
-function draw(){
-  boardEl.innerHTML="";
-  for(let r=0;r<8;r++){
-    for(let c=0;c<8;c++){
-      let cell=document.createElement("div");
-      cell.className="cell " + ((r+c)%2===0?"white":"black");
-      cell.onclick=()=>clickCell(r,c);
+function click(r,c){if(!playerTurn)return; let p=board[r][c];
 
-      let p=board[r][c];
-      if(p){
-        let d=document.createElement("div");
-        d.className="piece " + (p.p==="player"?"red":"blue");
-        if(p.k) d.classList.add("king");
-        cell.appendChild(d);
-      }
-      boardEl.appendChild(cell);
-    }
-  }
-}
+if(selected){ let move=validMoves.find(m=>m.t[0]==r&&m.t[1]==c); if(move){ apply(board,move);
 
-function clickCell(r,c){
-  if(!playerTurn) return;
+// multi capture ALL directions let next=getMoves("player",board,true).filter(m=>m.f[0]==r&&m.f[1]==c&&m.cap); if(next.length){selected={r,c};validMoves=next;draw();return}
 
-  let p=board[r][c];
-  if(selected){
-    move(selected.r,selected.c,r,c);
-    selected=null;
-  } else if(p && p.p==="player"){
-    selected={r,c};
-  }
-}
+selected=null;validMoves=[];playerTurn=false;draw();setTimeout(aiMove,200);return; } selected=null;validMoves=[];draw(); }
 
-function move(r1,c1,r2,c2){
-  let p=board[r1][c1];
-  if(!p) return;
+if(p&&p.p==="player"){ selected={r,c}; validMoves=getMoves("player",board,true).filter(m=>m.f[0]==r&&m.f[1]==c); draw(); } }
 
-  let dr=r2-r1, dc=c2-c1;
+function aiMove(){let moves=getMoves("ai",board,true); let best=null,bestScore=-Infinity; for(let m of moves){let copy=clone(board);apply(copy,m);let s=minimax(copy,5,false,-Infinity,Infinity);if(s>bestScore){bestScore=s;best=m}} if(best){apply(board,best);
 
-  if(Math.abs(dr)==1 && Math.abs(dc)==1 && !board[r2][c2]){
-    board[r2][c2]=p;
-    board[r1][c1]=null;
-    kingCheck(r2,c2);
-    endTurn();
-  }
+// multi capture AI full chain let r=best.t[0],c=best.t[1]; let next=getMoves("ai",board,true).filter(m=>m.f[0]==r&&m.f[1]==c&&m.cap); if(next.length){setTimeout(aiMove,200);draw();return}} playerTurn=true;draw()}
 
-  if(Math.abs(dr)==2 && Math.abs(dc)==2){
-    let mr=(r1+r2)/2, mc=(c1+c2)/2;
-    if(board[mr][mc] && board[mr][mc].p=="ai"){
-      board[mr][mc]=null;
-      board[r2][c2]=p;
-      board[r1][c1]=null;
-      kingCheck(r2,c2);
-      endTurn();
-    }
-  }
-}
+function minimax(s,d,max,a,b){if(d===0)return evalB(s); let moves=getMoves(max?"ai":"player",s,true); if(max){let v=-Infinity;for(let m of moves){let c=clone(s);apply(c,m);v=Math.max(v,minimax(c,d-1,false,a,b));a=Math.max(a,v);if(b<=a)break}return v} else{let v=Infinity;for(let m of moves){let c=clone(s);apply(c,m);v=Math.min(v,minimax(c,d-1,true,a,b));b=Math.min(b,v);if(b<=a)break}return v}}
 
-function kingCheck(r,c){
-  let p=board[r][c];
-  if(p.p=="player" && r===0) p.k=true;
-  if(p.p=="ai" && r===7) p.k=true;
-}
+function evalB(s){let sc=0;for(let r=0;r<8;r++){for(let c=0;c<8;c++){let p=s[r][c];if(p){let v=p.k?5:2;if(p.p==="ai")sc+=v;else sc-=v}}}return sc}
 
-function endTurn(){
-  playerTurn=false;
-  draw();
-  setTimeout(aiMove,200);
-}
+function getMoves(pl,s,force){let moves=[],caps=[]; for(let r=0;r<8;r++){for(let c=0;c<8;c++){let p=s[r][c];if(p&&p.p===pl){let d=p.k?[[1,1],[1,-1],[-1,1],[-1,-1]]:(pl==="player"?[[-1,1],[-1,-1]]:[[1,1],[1,-1]]); for(let x of d){let nr=r+x[0],nc=c+x[1];let jr=r+x[0]*2,jc=c+x[1]*2; if(inB(jr,jc)&&s[nr]&&s[nr][nc]&&s[nr][nc].p!==pl&&!s[jr][jc])caps.push({f:[r,c],t:[jr,jc],cap:[nr,nc]}); if(inB(nr,nc)&&!s[nr][nc])moves.push({f:[r,c],t:[nr,nc]});}}}} return caps.length?caps:moves}
 
-// ================= AI =================
+function apply(s,m){let [r1,c1]=m.f,[r2,c2]=m.t,p=s[r1][c1];s[r2][c2]=p;s[r1][c1]=null;if(m.cap){let [cr,cc]=m.cap;s[cr][cc]=null} if(p.p==="ai"&&r2===7)p.k=true;if(p.p==="player"&&r2===0)p.k=true}
 
-function aiMove(){
-  let best=null;
-  let bestScore=-Infinity;
+function clone(s){return s.map(r=>r.map(c=>c?{p:c.p,k:c.k}:null))} function inB(r,c){return r>=0&&r<8&&c>=0&&c<8} </script>
 
-  let moves=getMoves("ai",board);
-
-  for(let m of moves){
-    let copy=clone(board);
-    applyMove(copy,m);
-    let score=minimax(copy,5,false,-Infinity,Infinity);
-    if(score>bestScore){
-      bestScore=score;
-      best=m;
-    }
-  }
-
-  if(best) applyMove(board,best);
-  playerTurn=true;
-  draw();
-}
-
-function minimax(state,depth,isMax,alpha,beta){
-  if(depth===0) return evaluate(state);
-
-  let moves=getMoves(isMax?"ai":"player",state);
-
-  if(isMax){
-    let max=-Infinity;
-    for(let m of moves){
-      let copy=clone(state);
-      applyMove(copy,m);
-      let val=minimax(copy,depth-1,false,alpha,beta);
-      max=Math.max(max,val);
-      alpha=Math.max(alpha,val);
-      if(beta<=alpha) break;
-    }
-    return max;
-  }else{
-    let min=Infinity;
-    for(let m of moves){
-      let copy=clone(state);
-      applyMove(copy,m);
-      let val=minimax(copy,depth-1,true,alpha,beta);
-      min=Math.min(min,val);
-      beta=Math.min(beta,val);
-      if(beta<=alpha) break;
-    }
-    return min;
-  }
-}
-
-function evaluate(state){
-  let score=0;
-  for(let r=0;r<8;r++){
-    for(let c=0;c<8;c++){
-      let p=state[r][c];
-      if(p){
-        let val=p.k?3:1;
-        if(p.p=="ai") score+=val+(r*0.1);
-        else score-=val+((7-r)*0.1);
-      }
-    }
-  }
-  return score;
-}
-
-function getMoves(player,state){
-  let moves=[];
-  for(let r=0;r<8;r++){
-    for(let c=0;c<8;c++){
-      let p=state[r][c];
-      if(p && p.p===player){
-        let dirs=p.k?[[1,1],[1,-1],[-1,1],[-1,-1]]:
-          (player=="player"?[[ -1,1],[-1,-1]]:[[1,1],[1,-1]]);
-
-        for(let d of dirs){
-          let nr=r+d[0], nc=c+d[1];
-          let jr=r+d[0]*2, jc=c+d[1]*2;
-
-          if(inBounds(nr,nc) && !state[nr][nc]){
-            moves.push({f:[r,c],t:[nr,nc]});
-          }
-
-          if(inBounds(jr,jc) && state[nr] && state[nr][nc]){
-            if(state[nr][nc].p!==player && !state[jr][jc]){
-              moves.push({f:[r,c],t:[jr,jc],cap:[nr,nc]});
-            }
-          }
-        }
-      }
-    }
-  }
-  return moves;
-}
-
-function applyMove(state,m){
-  let [r1,c1]=m.f;
-  let [r2,c2]=m.t;
-  let p=state[r1][c1];
-  state[r2][c2]=p;
-  state[r1][c1]=null;
-  if(m.cap) state[m.cap[0]][m.cap[1]]=null;
-
-  if(p.p=="ai" && r2===7) p.k=true;
-  if(p.p=="player" && r2===0) p.k=true;
-}
-
-function clone(s){
-  return s.map(r=>r.map(c=>c?{p:c.p,k:c.k}:null));
-}
-
-function inBounds(r,c){ return r>=0&&r<8&&c>=0&&c<8; }
-
-</script></body>
+</body>
 </html>
